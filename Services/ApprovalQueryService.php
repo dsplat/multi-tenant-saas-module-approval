@@ -47,12 +47,17 @@ class ApprovalQueryService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function pendingFor(int $tenantId, int $operatorId, array $filters = [], ?int $perPage = null): LengthAwarePaginator
+    public function pendingFor(int $tenantId, int $operatorId, array $filters = [], ?int $perPage = null, ?DataScopeContext $scope = null): LengthAwarePaginator
     {
         $this->assertTenant($tenantId);
 
-        $query = $this->baseQuery($tenantId, $filters)
-            ->whereIn('approval_instances.status', ApprovalInstance::ACTIVE_STATUSES)
+        $query = $this->baseQuery($tenantId, $filters);
+
+        if ($scope !== null) {
+            $scope->applyTo($query);
+        }
+
+        $query->whereIn('approval_instances.status', ApprovalInstance::ACTIVE_STATUSES)
             ->whereHas('steps', function (Builder $stepQuery) use ($operatorId): void {
                 $stepQuery->where('approval_steps.status', ApprovalStep::STATUS_ACTIVE)
                     ->where('approval_steps.step_no', DB::raw('approval_instances.current_step_no'))
@@ -162,7 +167,7 @@ class ApprovalQueryService
 
         if ($instance->completed_at !== null) {
             $events[] = [
-                'type' => 'instance_' . $instance->status,
+                'type' => 'instance_'.$instance->status,
                 'at' => $this->formatTime($instance->completed_at),
                 'outcome' => $instance->outcome,
                 'is_exempt' => (bool) $instance->is_exempt,
@@ -257,8 +262,8 @@ class ApprovalQueryService
         if (in_array($groupBy, ['definition_key', 'subject_type', 'status', 'outcome'], true)) {
             $groups = (clone $base)
                 ->reorder()
-                ->select('approval_instances.' . $groupBy, DB::raw('count(*) as aggregate'))
-                ->groupBy('approval_instances.' . $groupBy)
+                ->select('approval_instances.'.$groupBy, DB::raw('count(*) as aggregate'))
+                ->groupBy('approval_instances.'.$groupBy)
                 ->orderByDesc('aggregate')
                 ->get();
 
@@ -321,9 +326,9 @@ class ApprovalQueryService
      *
      * @return array<string, mixed>
      */
-    public function summary(int $tenantId, int|string $instanceId, int $operatorId): array
+    public function summary(int $tenantId, int|string $instanceId, int $operatorId, ?DataScopeContext $scope = null): array
     {
-        $instance = $this->findVisible($tenantId, $instanceId);
+        $instance = $this->findVisible($tenantId, $instanceId, $scope);
         $instance->load(['steps', 'decisions']);
 
         $snapshot = (array) ($instance->subject_snapshot ?? []);
@@ -423,7 +428,7 @@ class ApprovalQueryService
         }
 
         if (isset($filters['keyword']) && $filters['keyword'] !== '') {
-            $keyword = '%' . $filters['keyword'] . '%';
+            $keyword = '%'.$filters['keyword'].'%';
             $query->where(function (Builder $inner) use ($keyword): void {
                 $inner->where('approval_instances.definition_key', 'like', $keyword)
                     ->orWhere('approval_instances.subject_id', 'like', $keyword);
@@ -446,13 +451,13 @@ class ApprovalQueryService
         return $query;
     }
 
-    private function findVisible(int $tenantId, int|string $instanceId): ApprovalInstance
+    private function findVisible(int $tenantId, int|string $instanceId, ?DataScopeContext $scope = null): ApprovalInstance
     {
         $query = ApprovalInstance::query()
             ->where('approval_instances.tenant_id', $tenantId)
             ->whereKey($instanceId);
 
-        $scope = DataScopeContext::ambient();
+        $scope ??= DataScopeContext::ambient();
         if ($scope !== null) {
             $scope->applyTo($query);
         }

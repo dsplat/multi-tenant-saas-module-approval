@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Approval\Services\Tools;
 
+use MultiTenantSaas\Access\DataScopeContext;
+use MultiTenantSaas\Contracts\DataScopeCapableContract;
 use MultiTenantSaas\Modules\Ai\Services\Agent\Contracts\ToolHandlerContract;
 use MultiTenantSaas\Modules\Approval\Services\ApprovalQueryService;
 use MultiTenantSaas\Modules\Approval\Services\Tools\Concerns\ResolvesOperatorIdentity;
@@ -14,8 +16,15 @@ use MultiTenantSaas\Modules\Approval\Services\Tools\Concerns\ResolvesOperatorIde
  * 只读、硬性 self-scope：operator 只取当前步骤快照中包含自己的实例；
  * 不返回审批意见、主体属性快照或审批人列表。
  */
-class ApprovalMyPendingHandler implements ToolHandlerContract
+class ApprovalMyPendingHandler implements DataScopeCapableContract, ToolHandlerContract
 {
+    private ?DataScopeContext $dataScope = null;
+
+    public function acceptDataScope(DataScopeContext $scope): void
+    {
+        $this->dataScope = $scope;
+    }
+
     use ResolvesOperatorIdentity;
 
     public function __construct(private readonly ApprovalQueryService $queries) {}
@@ -35,7 +44,7 @@ class ApprovalMyPendingHandler implements ToolHandlerContract
             $paginator = $this->queries->pendingFor($tenantId, $operatorId, [
                 'subject_type' => $arguments['subject_type'] ?? null,
                 'definition_key' => $arguments['definition_key'] ?? null,
-            ], $perPage);
+            ], $perPage, $this->dataScope);
 
             $items = [];
             foreach ($paginator->items() as $instance) {
