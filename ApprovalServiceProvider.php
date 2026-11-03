@@ -168,11 +168,11 @@ class ApprovalServiceProvider extends ModuleServiceProvider
             : null;
 
         foreach (self::CAPABILITY_PERMISSIONS as $capability => $permission) {
-            $this->registerCapability($registry, 'common.approval.' . $capability);
+            $this->registerCapability($registry, 'common.approval.'.$capability);
         }
 
         foreach (self::LEGACY_ALIASES as $alias => $permission) {
-            $this->registerCapability($registry, 'common.approval.' . $alias);
+            $this->registerCapability($registry, 'common.approval.'.$alias);
         }
 
         // 权限映射保持字面量：AdminConsolePermissionMapTest 静态解析 capability→permission。
@@ -402,6 +402,13 @@ class ApprovalServiceProvider extends ModuleServiceProvider
         $registry = $this->app->make(SceneRegistryContract::class);
 
         $registry->registerScene('approval', '审批中心', 'Menu', '审批定义、实例与待办处理', 100);
-        $registry->registerCard('approval-manage', 'approval', '审批管理', '查看审批实例与待办', null, null, '/approval');
+        $registry->registerCard('approval-manage', 'approval', '审批管理', '查看审批实例与待办', null, null, '/approval', null, [
+            'action_label' => '去审批',
+            'permission' => 'approval.view',
+        ]);
+        $registry->registerCard('approval-ledger', 'approval', '审批台账', '按历史台账追溯已办审批', null, null, '/approval-ledger', null, [
+            'action_label' => '去查看',
+            'permission' => 'approval.view',
+        ]);
     }
 }
