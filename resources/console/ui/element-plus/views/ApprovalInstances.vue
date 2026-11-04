@@ -43,7 +43,7 @@
         </el-select>
         <el-input
           v-model="filters.definitionKey"
-          placeholder="审批定义 key"
+          placeholder="审批类型"
           clearable
           style="width: 190px"
           @keyup.enter="search"

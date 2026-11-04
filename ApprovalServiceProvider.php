@@ -324,13 +324,13 @@ class ApprovalServiceProvider extends ModuleServiceProvider
         $registry->register(
             slug: 'approval_my_pending',
             name: '审批中心 我的待办',
-            description: '查询当前 operator 本人的审批待办（当前步骤快照包含本人），可按主体类型或定义 key 过滤；只读。',
+            description: '查询当前 operator 本人的审批待办（当前步骤快照包含本人），可按关联业务对象或审批类型过滤；只读。',
             handlerClass: ApprovalMyPendingHandler::class,
             schema: [
                 'type' => 'object',
                 'properties' => [
-                    'subject_type' => ['type' => 'string', 'description' => '主体类型过滤（可选）'],
-                    'definition_key' => ['type' => 'string', 'description' => '审批定义 key 过滤（可选）'],
+                    'subject_type' => ['type' => 'string', 'description' => '关联业务对象（可选，如项目、合同）'],
+                    'definition_key' => ['type' => 'string', 'description' => '审批类型（可选）'],
                     'page' => ['type' => 'integer', 'description' => '页码，默认 1'],
                     'per_page' => ['type' => 'integer', 'description' => '每页条数，默认 10，最大 50'],
                 ],
