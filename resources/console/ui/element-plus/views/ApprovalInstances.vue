@@ -90,7 +90,7 @@
           <template #default="{ row }">{{ currentStepText(row) }}</template>
         </el-table-column>
         <el-table-column prop="initiated_by" label="发起人" width="110" />
-        <el-table-column prop="created_at" label="发起时间" width="170" />
+        <el-table-column prop="created_at" label="发起时间" width="170"><template #default="{ row }">{{ displayTime(row.created_at) }}</template></el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -141,8 +141,8 @@
           <el-descriptions-item label="主题" :span="2">{{ subjectTitle(detail) }}</el-descriptions-item>
           <el-descriptions-item label="项目">{{ detail.project_id ?? '-' }}</el-descriptions-item>
           <el-descriptions-item label="发起人">{{ detail.initiated_by }}</el-descriptions-item>
-          <el-descriptions-item label="发起时间">{{ detail.created_at }}</el-descriptions-item>
-          <el-descriptions-item label="完成时间">{{ detail.completed_at ?? '-' }}</el-descriptions-item>
+          <el-descriptions-item label="发起时间">{{ displayTime(detail.created_at) }}</el-descriptions-item>
+          <el-descriptions-item label="完成时间">{{ displayTime(detail.completed_at) || '-' }}</el-descriptions-item>
           <el-descriptions-item label="结果">{{ detail.outcome ?? '-' }}</el-descriptions-item>
           <el-descriptions-item label="豁免">
             {{ detail.is_exempt ? detail.exemption_reason ?? '是' : '否' }}
@@ -164,7 +164,7 @@
           <el-table-column label="审批人" min-width="150">
             <template #default="{ row }">{{ approverText(row) }}</template>
           </el-table-column>
-          <el-table-column prop="due_at" label="截止" width="160" />
+          <el-table-column prop="due_at" label="截止" width="160"><template #default="{ row }">{{ displayTime(row.due_at) }}</template></el-table-column>
         </el-table>
 
         <div class="section-title">时间线</div>
@@ -225,6 +225,7 @@
 </template>
 
 <script setup lang="ts">
+import { displayTime } from '@multi-tenant-saas/ui-core/display-time'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@multi-tenant-saas/console/stores/user'
