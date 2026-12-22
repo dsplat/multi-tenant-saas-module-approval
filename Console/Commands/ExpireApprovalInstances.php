@@ -36,6 +36,10 @@ class ExpireApprovalInstances extends Command
         $dryRun = (bool) $this->option('dry-run');
         $tenantOption = $this->option('tenant');
 
+        if (TenantContext::isTenantAccessDenied()) {
+            return self::FAILURE;
+        }
+
         if ($tenantOption !== null && $tenantOption !== '') {
             if (! ctype_digit((string) $tenantOption) || (int) $tenantOption <= 0) {
                 $this->error('--tenant 必须是正整数租户 ID');
@@ -43,7 +47,10 @@ class ExpireApprovalInstances extends Command
                 return self::FAILURE;
             }
 
+            TenantContext::assertTenantId((int) $tenantOption);
             $tenants = [(int) $tenantOption];
+        } elseif (TenantContext::getId() !== null) {
+            $tenants = [(int) TenantContext::getId()];
         } else {
             $tenants = DB::table('approval_instances')
                 ->distinct()
@@ -61,39 +68,27 @@ class ExpireApprovalInstances extends Command
             return self::SUCCESS;
         }
 
-        $previousTenant = TenantContext::getId();
         $total = 0;
+        foreach ($tenants as $tenantId) {
+            $count = TenantContext::runInTenant($tenantId, fn () => $identity->runRoot(
+                new TrustedExecutionInput(new ExecutionIdentity(
+                    type: ExecutionIdentity::TYPE_SERVICE,
+                    surface: ExecutionIdentity::SURFACE_SYSTEM,
+                    subjectId: 'approval-expire',
+                    tenantId: (string) $tenantId,
+                    level: ExecutionIdentity::LEVEL_AUTHENTICATED,
+                    authSource: 'cli',
+                )),
+                fn (): int => $service->expireDue($tenantId, $dryRun),
+            ));
 
-        try {
-            foreach ($tenants as $tenantId) {
-                TenantContext::setTenantId((string) $tenantId);
-
-                $count = $identity->runRoot(
-                    new TrustedExecutionInput(new ExecutionIdentity(
-                        type: ExecutionIdentity::TYPE_SERVICE,
-                        surface: ExecutionIdentity::SURFACE_SYSTEM,
-                        subjectId: 'approval-expire',
-                        tenantId: (string) $tenantId,
-                        level: ExecutionIdentity::LEVEL_AUTHENTICATED,
-                        authSource: 'cli',
-                    )),
-                    fn (): int => $service->expireDue($tenantId, $dryRun),
-                );
-
-                $total += $count;
-                $this->line(sprintf(
-                    'tenant %d: %s %d instance(s)',
-                    $tenantId,
-                    $dryRun ? 'would expire' : 'expired',
-                    $count,
-                ));
-            }
-        } finally {
-            if ($previousTenant !== null && $previousTenant !== '') {
-                TenantContext::setTenantId($previousTenant);
-            } else {
-                TenantContext::clear();
-            }
+            $total += $count;
+            $this->line(sprintf(
+                'tenant %d: %s %d instance(s)',
+                $tenantId,
+                $dryRun ? 'would expire' : 'expired',
+                $count,
+            ));
         }
 
         $this->info(sprintf(
